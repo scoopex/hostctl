@@ -73,7 +73,7 @@ pub fn dump_recipe_dir(recipe_dir: String) {
     print_stdout(table_data.table().title(vec![
         "Shortcut".cell().bold(true),
         "Full Path".cell().bold(true),
-    ]).bold(true)).expect("Unable to print table to stdout");
+    ]).bold(false)).expect("Unable to print table to stdout");
     println!();
 }
 
