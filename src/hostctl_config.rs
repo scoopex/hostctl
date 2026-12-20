@@ -2,7 +2,6 @@ use crate::utils;
 use regex::Regex;
 use std::collections::HashMap;
 use std::env;
-use crate::ansible_config::parse_ini_inventories;
 
 pub fn parse_hostctl_config(mut groups_map: HashMap<String, Vec<String>>, items: &Vec<String>, select_all: bool) -> HashMap<String, Vec<String>> {
     let cfg_files = [

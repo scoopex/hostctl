@@ -1,7 +1,6 @@
-use clap::{CommandFactory, Parser};
-use std::{env, io};
-use clap_complete::{generate, Shell};
-use std::process::exit;
+use clap::{Parser};
+use clap_complete::ArgValueCompleter;
+use crate::groups_config::complete_items;
 
 #[derive(Parser, Debug)]
 #[command(author, version,
@@ -53,11 +52,12 @@ use std::process::exit;
             private-all: %private-test, %private
 
 
-        HOSTCTL_ANSIBLE_INVENTORIERS
+        HOSTCTL_ANSIBLE_INVENTORIES
             Use ore or more ansible host inventory files as a source for groups and their hosts.
             Multiple files can be used separated by colons in the format "<filename>:<group_prefix>".
 
-            Example: foo1.hosts:foo1-datacenter,foo2.hosts:another-datacenter
+            The content of the variable looks like this:
+            export HOSTCTL_ANSIBLE_INVENTORIES=foo1.hosts:foo1-datacenter,foo2.hosts:another-datacenter"
 
     "###
 )]
@@ -166,24 +166,8 @@ pub struct CommandLineArgs {
     pub(crate) log_level: String,
 
     /// Groups or nodes for the iteration
-    #[arg(value_name = "ITEM")]
+    #[arg(value_name = "ITEM", add = ArgValueCompleter::new(complete_items))]
     pub(crate) items: Vec<String>,
 }
 
-pub fn shell_completions(){
-    if let Some(shell) = env::args().nth(1) {
-        if shell == "generate-completions" {
-            if let Some(shell_name) = env::args().nth(2) {
-                let shell_enum = shell_name.parse::<Shell>();
-                if let Ok(shell_enum) = shell_enum {
-                    let mut cmd = CommandLineArgs::command();
-                    let bin_name = env!("CARGO_PKG_NAME");
-                    generate(shell_enum, &mut cmd, bin_name, &mut io::stdout());
-                    exit(0);
-                }
-            }
-            eprintln!("Usage: {} generate-completions <shell>", env!("CARGO_PKG_NAME"));
-            exit(1);
-        }
-    }
-}
+
