@@ -39,19 +39,25 @@ use std::process::exit;
 
     ENVIRONMENT VARIABLES
 
-    HOSTCTL_CONFIG
-        Define a alternate configuration location directory
+        HOSTCTL_CONFIG
+            Define a alternate configuration location directory
 
-        Default search order: ~/.hostctl/hostctl.conf, <HOSTCTL BINARY DIRECTORY>/hostctl.conf
+            Default search order: ~/.hostctl/hostctl.conf, <HOSTCTL BINARY DIRECTORY>/hostctl.conf
 
-        The format of this file looks like this:
+            The format of this file looks like this:
 
-        # <Goupname>: <Host>, <Host>, %<Group>, ...
-        private: vim.org, 256bit.org, blinky, vim.linetics.de
-        private-test: 213.95.54.132
-        # Combine the hosts of both of the previous groups
-        private-all: %private-test, %private
+            # <Goupname>: <Host>, <Host>, %<Group>, ...
+            private: vim.org, 256bit.org, blinky, vim.linetics.de
+            private-test: 213.95.54.132
+            # Combine the hosts of both of the previous groups
+            private-all: %private-test, %private
 
+
+        HOSTCTL_ANSIBLE_INVENTORIERS
+            Use ore or more ansible host inventory files as a source for groups and their hosts.
+            Multiple files can be used separated by colons in the format "<filename>:<group_prefix>".
+
+            Example: foo1.hosts:foo1-datacenter,foo2.hosts:another-datacenter
 
     "###
 )]
@@ -88,9 +94,9 @@ pub struct CommandLineArgs {
 
     /// Output an array list od nodes
     #[arg(short, long)]
-    pub(crate) array: bool,
+    pub(crate) arraylist: bool,
 
-    /// output hosts in json format
+    /// output hosts in JSON format
     #[arg(short, long)]
     pub(crate) json: bool,
 

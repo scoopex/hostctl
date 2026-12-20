@@ -2,18 +2,20 @@ mod parameters;
 mod groups_config;
 mod utils;
 mod execute;
+mod ansible_config;
+mod hostctl_config;
 
 use std::process::exit;
 use env_logger::Env;
 use clap::Parser;
 use clap::CommandFactory;
-use clap_complete::Generator;
-use crate::groups_config::{dump_batch_list, dump_groups, dump_groups_for_completion, unified_node_list};
+use crate::groups_config::{dump_batch_list, dump_groups, unified_node_list};
 use crate::parameters::CommandLineArgs;
 use crate::utils::{dump_recipes, output_str, OutputType};
 
 fn main() {
     unsafe { libc::umask(0o077) };
+
 
     ctrlc::set_handler(move || {
         output_str("\n\nReceived Ctrl+C! Immediate stop!", OutputType::Fatal);
@@ -36,13 +38,10 @@ fn main() {
     cli.items = new_items;
 
     if cli.show {
-        if cli.items.len() == 0 {
-            cli.items.push("all".to_string());
-        }
-        dump_groups(cli.items, cli.json);
+        dump_groups(cli.items, cli.json, cli.quiet);
         exit(0);
     }
-    if cli.array {
+    if cli.arraylist {
         dump_batch_list(cli.items);
         exit(0);
     }

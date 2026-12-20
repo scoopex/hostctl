@@ -1,9 +1,12 @@
-use crate::utils;
-use regex::Regex;
-use std::collections::{HashMap, HashSet};
-use std::env;
 
-pub fn dump_batch_list(items: Vec<String>) {
+use std::collections::{HashMap, HashSet};
+use crate::ansible_config::parse_ini_inventories;
+use crate::hostctl_config::parse_hostctl_config;
+
+pub fn dump_batch_list(mut items: Vec<String>) {
+    if items.len() == 0 {
+        items.push("all".to_string());
+    }
     let sorted_vec = unified_node_list(items);
     println!("{}", sorted_vec.join(" "));
 }
@@ -28,80 +31,44 @@ pub fn dump_groups_for_completion() {
     println!("{}", groups.join(" "));
 }
 
-pub fn dump_groups(items: Vec<String>, json: bool) {
-    let groups_map = get_groups_and_nodes(items);
-    if json {
-        let json_string = serde_json::to_string_pretty(&groups_map).unwrap();
-        println!("{}", json_string);
-    } else {
-        for (group_name, nodes) in groups_map.iter() {
-            println!("{}: {}", group_name, nodes.join(", "));
-        }
-    }
-}
-
-fn get_groups_and_nodes(items: Vec<String>) -> HashMap<String, Vec<String>> {
-    let mut groups_map = std::collections::HashMap::new();
-    let cfg_files = [
-        format!(
-            "{}/hostctl.conf",
-            env::var("HOSTCTL_CONFIG")
-                .unwrap_or_else(|_| "/not/existing/default/path/to/config".to_string())
-        ),
-        format!("{}/.hostctl/hostctl.conf", env!("HOME")),
-        format!("{}/hostctl.conf", env!("PWD")),
-    ];
-
+pub fn get_groups_and_nodes(items: Vec<String>) -> HashMap<String, Vec<String>> {
     let mut select_all = false;
     if items.contains(&"all".to_string()) {
         select_all = true;
     }
+    let mut groups: HashMap<String,Vec<String>> = std::collections::HashMap::new();
 
-    let re = Regex::new(r"^([a-z0-9-.]+)\s*:\s*([a-z0-9-.,%\s]+)(#.*)?").unwrap();
+    groups = parse_hostctl_config(groups, &items, select_all);
+    groups = parse_ini_inventories(groups, items, select_all).unwrap_or_else(|err| {
+        eprintln!("Error while reading the ansible inventories: {err}");
+        std::process::exit(1);
+    });
+    groups
+}
 
-    for cfg_file in &cfg_files {
-        if let Ok(lines) = utils::read_lines(cfg_file) {
-            for line in lines {
-                if let Ok(host_line) = line {
-                    if let Some(captures) = re.captures(&*host_line) {
-                        let group_name = captures.get(1).map_or("", |m| m.as_str());
-                        let members_str = captures.get(2).map_or("", |m| m.as_str());
-                        let nodes = members_str
-                            .split(',')
-                            .map(|s| s.trim().to_string())
-                            .collect::<Vec<_>>();
 
-                        if select_all || items.contains(&group_name.to_string()) {
-                            let group = groups_map
-                                .entry(group_name.to_string())
-                                .or_insert(Vec::new());
-                            group.extend(nodes);
-                        }
-                    }
-                }
+pub fn dump_groups(mut items: Vec<String>, json: bool, quiet: bool) {
+    if items.len() == 0 {
+        items.push("all".to_string());
+    }
+    let groups_map = get_groups_and_nodes(items);
+    let empty: Vec<String> = Vec::new();
+    if json {
+        let json_string = serde_json::to_string_pretty(&groups_map).unwrap();
+        println!("{}", json_string);
+    } else {
+
+        let mut sorted_group_names: Vec<&String> = groups_map.keys().collect();
+        sorted_group_names.sort();
+
+        for group_name in sorted_group_names {
+            if quiet {
+                println!("{}", group_name);
+            }else {
+                println!("{}: {}", group_name, groups_map.get(group_name).unwrap_or(&empty).join(", "));
             }
         }
     }
-    resolve_aliases_from_map(&mut groups_map)
 }
 
-fn resolve_aliases_from_map(groups_map: &mut HashMap<String, Vec<String>>) -> HashMap<String, Vec<String>> {
-    let mut groups_map_resolved = std::collections::HashMap::new();
-    for (group_name, unresolved_items) in groups_map.iter() {
-        let mut nodes_final = Vec::new();
-        for unresolved_item in unresolved_items {
-            if unresolved_item.starts_with("%") {
-                let group_alias = unresolved_item.strip_prefix('%').unwrap();
-                let nodes_resolved = groups_map.get(group_alias).unwrap();
-                nodes_final.append(&mut nodes_resolved.clone());
-            } else {
-                nodes_final.push(unresolved_item.clone());
-            }
-        }
-        let group = groups_map_resolved
-            .entry(group_name.to_string())
-            .or_insert(Vec::new());
-        group.extend(nodes_final);
-    }
-    groups_map_resolved
-}
+
