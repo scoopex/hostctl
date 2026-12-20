@@ -12,10 +12,12 @@ use clap::CommandFactory;
 use crate::groups_config::{dump_batch_list, dump_groups, unified_node_list};
 use crate::parameters::CommandLineArgs;
 use crate::utils::{dump_recipes, output_str, OutputType};
+use clap_complete::CompleteEnv;
 
 fn main() {
-    unsafe { libc::umask(0o077) };
+    CompleteEnv::with_factory(CommandLineArgs::command).complete();
 
+    unsafe { libc::umask(0o077) };
 
     ctrlc::set_handler(move || {
         output_str("\n\nReceived Ctrl+C! Immediate stop!", OutputType::Fatal);
@@ -23,9 +25,6 @@ fn main() {
     }).expect("Error setting Ctrl-C handler");
 
     let mut cli = CommandLineArgs::parse();
-
-    parameters::shell_completions();
-    // dump_groups_for_completion();
 
     env_logger::Builder::from_env(
         Env::default().default_filter_or(cli.log_level.clone())

@@ -18,11 +18,18 @@ I created this tool more than one decade ago, because existing tools suck.
    cd ${INSTALL_DIR?The installation base directory}/hostctl
    ln -snf $PWD/hostctl ~/bin/hostctl
    ```
-4. Create directories
+4. Add shell completion to your shell init
+   (`~/.bashrc`, `~/.zshrc`)
+   ```
+   source <(COMPLETE=bash ${INSTALL_DIR?The installation base directory}/hostctl)
+   source <(COMPLETE=zsh ${INSTALL_DIR?The installation base directory}/hostctl)
+   ```
+5. Create directories
    ```
    mkdir -p ~/.hostctl/repices
    ```
-5. Configure your environments:
+
+6. Configure your environments:
    (See also "EXAMPLES" section)
     ```
     echo << 'EOF'
@@ -31,12 +38,7 @@ I created this tool more than one decade ago, because existing tools suck.
     db2 :  barfoo-l01-db01, barfoo-l01-db02, barfoo-l01-db03
     EOF 
     ```
-6. Add shell completion to your shell init
-   (`~/.bashrc`, `~/.zshrc`)
-   ```
-   source ${INSTALL_DIR?The installation base directory}/hostctl_$( basename $SHELL)_completion.sh
-   ```
-6. Configure SSH
+7Configure SSH
    * Use the "ssh-agent"
    * Activate ssh agent forwarding (openssh: `ForwardAgent yes`) on your desktop  
      ssh client and all systems you want to use "hostctl"
@@ -57,54 +59,53 @@ Invoke hostctl to execute commands or scripts on the specified hosts.
    git clone https://github.com/scoopex/hostctl.git ${INSTALL_DIR?}
    cd ${INSTALL_DIR?}
    cargo build
-   ln -snf ${INSTALL_DIR?The installation base directory}/target/debug/hostctl ~/bin/hostctl
    ```
 3. Build completions
    ```
-   hostctl generate-completions bash > misc/hostctl_bash_completion.sh
-   hostctl generate-completions zsh > misc/hostctl_zsh_completion.sh
-   hostctl generate-completions fish > misc/hostctl_fish_completion.sh
-   echo "source $INSTALLDIR/hostctl/misc/hostctl_bash_completion.sh" >> .bashrc
-   exec bash
+   export PATH="$PWD/target/debug/:PATH"
+   source <(COMPLETE=bash hostctl)
+   source <(COMPLETE=zsh hostctl)
    ```
-4. Perform step 4 and later in the previous section
+4. Perform step 5 and the succeeding steps in the previous section
 
 # Help Output
 
-(output of "hostctl --help")
 ```
 $ hostctl --help
 
 convenient management and execution of command on groups of hosts
 
-Usage: hostctl [OPTIONS] [ITEMS]...
+Usage: hostctl [OPTIONS] [ITEM]...
 
 Arguments:
-  [ITEMS]...  Groups or nodes for the iteration
+  [ITEM]...  Groups or nodes for the iteration
 
 Options:
-  -c, --command <COMMAND>      Command to execute. A ssh login is performed on the specified hosts and the specified command is executed on the remotehost [default: ]
-  -e, --execute-local          Execute as local command and add hostname to the command (Hostname will be appended to the command, or inserted where 'HOST' string is located in the string
-  -r, --recipe <RECIPE>        Recipe to execute. A recipe is a shellscript which defines recurring administration tasks. Recipes can be stored in $HOME/.hostctl/recipe/ or <hostctl-installation-path>/recipe/ and can be called by their basename. Alternatively, recipes can be called be their fully qualified path [default: ]
-  -n, --nodes                  Specify hosts instead of groups
-  -s, --show                   show group(s)
-  -a, --array                  Output an array list od nodes
-  -j, --json                   output hosts in json format
-  -d, --debug                  debug mode
-  -f, --forcecolor             disable automatic detection of interactive usage and output colors always
-  -q, --quiet                  reduce output, useful for aggregating output of multiple hosts
-  -b, --batchmode              
-  -i, --inscreen <INSCREEN>    start command/script screen session [default: ]
-  -o, --optssh <OPTSSH>        Add the arguments to the ssh command [default: ]
-  -l, --login                  
-      --sudo                   
-  -t, --term                   
-  -w, --wait <WAIT>            wait a specified number of seconds before continuing at next host [default: 0]
-  -p, --prompt                 ask after every execution, if hostctl should continue, retry, execute a shell or quit
-  -m, --makeselection          raise a prompt before each host which provides the possibility to confirm or skip the host or quit execution
-      --log-level <LOG_LEVEL>  The log level [default: info]
-  -h, --help                   Print help
-  -V, --version                Print version
+  -c, --command <COMMAND>        Command to execute. A ssh login is performed on the specified hosts and the specified command is executed on the remotehost [default: ""]
+  -e, --execute-local            Execute as local command and add hostname to the command (Hostname will be appended to the command, or inserted where 'HOST' string is located in the string
+  -r, --recipe <RECIPE>          Recipe to execute. A recipe is a shellscript which defines recurring administration tasks. Recipes can be stored in $HOME/.hostctl/recipe/ or <hostctl-installation-path>/recipe/ and can be called by their basename. Alternatively, recipes can be called be their fully qualified path [default: ""]
+  -n, --nodes                    Specify hosts instead of groups
+  -s, --show                     show group(s)
+      --for-completion           output for shell completion
+  -a, --arraylist                Output an array list od nodes
+  -j, --json                     output hosts in JSON format
+  -d, --debug                    debug mode
+  -f, --forcecolor               disable automatic detection of interactive usage and output colors always
+  -q, --quiet                    reduce output, useful for aggregating output of multiple hosts
+  -b, --batchmode                
+  -i, --inscreen <INSCREEN>      start command/script screen session [default: ""]
+  -o, --optssh <OPTSSH>          Add the arguments to the ssh command [default: ""]
+  -l, --login                    login to each host (sleep 1 second after every login, use STRG+c to terminate iteration)
+      --sudo                     use sudo to gather root privileges
+  -t, --term                     Force pseudo-tty allocation (typically needed for tools which use (ncurses-)text-menus)
+  -w, --wait <WAIT>              wait a specified number of seconds before continuing at next host [default: 0]
+      --timeoutssh <TIMEOUTSSH>  timeout for invoking ssh connections [default: 3]
+  -p, --prompt                   ask after every execution, if hostctl should continue, retry, execute a shell or quit
+  -m, --makeselection            raise a prompt before each host which provides the possibility to confirm or skip the host or quit execution
+  -k, --knownhostsaccept         accept all ssh known hosts keys
+      --log-level <LOG_LEVEL>    The log level [default: info]
+  -h, --help                     Print help
+  -V, --version                  Print version
 
 
     EXAMPLES
@@ -139,10 +140,26 @@ Options:
 
     ENVIRONMENT VARIABLES
 
-    HOSTCTL_CONFIG
-        Define a alternate configuration location directory
+        HOSTCTL_CONFIG
+            Define a alternate configuration location directory
 
-        Default search order: ~/.hostctl/hostctl.conf, <HOSTCTL BINARY DIRECTORY>/hostctl.conf
+            Default search order: ~/.hostctl/hostctl.conf, <HOSTCTL BINARY DIRECTORY>/hostctl.conf
+
+            The format of this file looks like this:
+
+            # <Goupname>: <Host>, <Host>, %<Group>, ...
+            private: vim.org, 256bit.org, blinky, vim.linetics.de
+            private-test: 213.95.54.132
+            # Combine the hosts of both of the previous groups
+            private-all: %private-test, %private
+
+
+        HOSTCTL_ANSIBLE_INVENTORIES
+            Use ore or more ansible host inventory files as a source for groups and their hosts.
+            Multiple files can be used separated by colons in the format "<filename>:<group_prefix>".
+
+            The content of the variable looks like this:
+            export HOSTCTL_ANSIBLE_INVENTORIES=foo1.hosts:foo1-datacenter,foo2.hosts:another-datacenter"
 
 ```
 
