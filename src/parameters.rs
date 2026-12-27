@@ -59,6 +59,7 @@ use std::path::Path;
         HOSTCTL_ANSIBLE_INVENTORIES
             Use ore or more ansible host inventory files as a source for groups and their hosts.
             Multiple files can be used separated by colons in the format "<filename>:<group_prefix>".
+            For `group_prefixes` alphanumeric characters, dashes and underscores are allowed.
 
             The content of the variable looks like this:
             export HOSTCTL_ANSIBLE_INVENTORIES=foo1.hosts:foo1-datacenter,foo2.hosts:another-datacenter"
