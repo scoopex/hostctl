@@ -82,8 +82,7 @@ pub fn dump_recipes() {
         format!("{}/.hostctl/recipe/", env!("HOME")),
         format!("{}/recipe/", env!("PWD")),
     ];
-    println!();
-    println!();
+    println!("\n");
     for recipe_dir in &recipe_dirs {
         dump_recipe_dir(recipe_dir.to_string());
         println!();
