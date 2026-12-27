@@ -18,6 +18,9 @@ jobs:
       uses: actions-rs/toolchain@v1
       with:
         toolchain: stable # or specify the desired version
+    - name: Run tests
+      if: ${{ inputs.build-type == 'test' }}
+      run: cargo test
     - name: Build project
       run: cargo build --release
     - name: Package tarball
