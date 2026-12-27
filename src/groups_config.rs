@@ -2,11 +2,11 @@
 use std::collections::{HashMap, HashSet};
 use crate::ansible_config::parse_ini_inventories;
 use crate::hostctl_config::parse_hostctl_config;
+use std::ffi::OsStr;
+use clap_complete::engine::CompletionCandidate;
+use crate::parameters::has_nodes_flag;
 
-pub fn dump_batch_list(mut items: Vec<String>) {
-    if items.len() == 0 {
-        items.push("all".to_string());
-    }
+pub fn dump_batch_list(items: Vec<String>) {
     let sorted_vec = unified_node_list(items);
     println!("{}", sorted_vec.join(" "));
 }
@@ -25,12 +25,6 @@ pub fn unified_node_list(items: Vec<String>) -> Vec<String> {
     sorted_vec
 }
 
-pub fn dump_groups_for_completion() {
-    let groups_map = get_groups_and_nodes(vec!["all".to_string()]);
-    let groups: Vec<String> = groups_map.keys().cloned().collect();
-    println!("{}", groups.join(" "));
-}
-
 pub fn get_groups_and_nodes(items: Vec<String>) -> HashMap<String, Vec<String>> {
     let mut select_all = false;
     if items.contains(&"all".to_string()) {
@@ -47,10 +41,7 @@ pub fn get_groups_and_nodes(items: Vec<String>) -> HashMap<String, Vec<String>> 
 }
 
 
-pub fn dump_groups(mut items: Vec<String>, json: bool, quiet: bool) {
-    if items.len() == 0 {
-        items.push("all".to_string());
-    }
+pub fn dump_groups(items: Vec<String>, json: bool, quiet: bool) {
     let groups_map = get_groups_and_nodes(items);
     let empty: Vec<String> = Vec::new();
     if json {
@@ -71,4 +62,29 @@ pub fn dump_groups(mut items: Vec<String>, json: bool, quiet: bool) {
     }
 }
 
+pub fn complete_items(current: &OsStr) -> Vec<CompletionCandidate> {
+    let Some(prefix) = current.to_str() else {
+        return Vec::new();
+    };
+
+    let groups_map = get_groups_and_nodes(vec!["all".to_string()]);
+    if has_nodes_flag() {
+        let set: HashSet<String> = groups_map
+            .values()
+            .flat_map(|items| items.iter().cloned())
+            .collect();
+        set.into_iter()
+            .filter(|name| name.starts_with(prefix))
+            .map(CompletionCandidate::new)
+            .collect()
+    } else {
+        let mut candidates: Vec<&String> = groups_map.keys().collect();
+        candidates.sort();
+        candidates
+            .into_iter()
+            .filter(|name| name.starts_with(prefix))
+            .map(CompletionCandidate::new)
+            .collect()
+        }
+}
 

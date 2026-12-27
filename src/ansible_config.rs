@@ -1,5 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::{env, fs};
+use std::sync::OnceLock;
+use regex::Regex;
 
 #[derive(Default)]
 struct IniGroup {
@@ -13,8 +15,27 @@ enum SectionKind {
     Ignore,
 }
 
+
+fn prefix_regex() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"^[A-Za-z0-9_-]+$").expect("valid regex"))
+}
+
+fn parse_path_mapping(path_mapping: &str) -> Result<(&str, &str), String> {
+    let (path, prefix) = path_mapping
+        .split_once(':')
+        .ok_or_else(|| format!("Missing the colon: '{path_mapping}'"))?;
+
+    if !prefix_regex().is_match(prefix) {
+        return Err(format!(
+            "Invalid prefix '{prefix}' in '{path_mapping}': only alphanumeric characters, '-' and '_' are allowed."
+        ));
+    }
+    Ok((path, prefix))
+}
+
 pub fn parse_ini_inventories(mut groups: HashMap<String, Vec<String>>, items: Vec<String>, select_all: bool) -> Result<HashMap<String, Vec<String>>, Box<dyn std::error::Error>> {
-    let raw = match env::var("HOSTCTL_ANSIBLE_INVENTORIERS") {
+    let raw = match env::var("HOSTCTL_ANSIBLE_INVENTORIES") {
         Ok(val) => val,
         Err(env::VarError::NotPresent) => return Ok(groups),
         Err(err) => return Err(err.into()),
@@ -27,25 +48,20 @@ pub fn parse_ini_inventories(mut groups: HashMap<String, Vec<String>>, items: Ve
         .collect();
 
     for path_mapping in files.iter() {
-        let (path, prefix) = path_mapping
-            .split_once(':')
-            .ok_or_else(|| format!("Missing the colon: '{path_mapping}'"))?;
-
-        let groups_iter = parse_ini_inventory(path)
+        let (path, prefix) = parse_path_mapping(path_mapping)?;
+        let groups_iter = parse_ini_inventory(path, prefix)
             .map_err(|err| format!("Error in '{path}': {err}"))?;
 
         for (group, hosts) in groups_iter {
-            let group_name = format!("{prefix}_{group}");
-            if items.contains(&group_name) || select_all {
-                groups.entry(group_name).or_default().extend(hosts);
+            if items.contains(&group) || select_all {
+                groups.entry(group).or_default().extend(hosts);
             }
         }
     }
     Ok(groups)
 }
 
-
-pub fn parse_ini_inventory(path: &str) -> Result<BTreeMap<String, BTreeSet<String>>, Box<dyn std::error::Error>> {
+pub fn parse_ini_inventory(path: &str, prefix: &str) -> Result<BTreeMap<String, BTreeSet<String>>, Box<dyn std::error::Error>> {
     let content = fs::read_to_string(path)?;
     let mut raw_groups: BTreeMap<String, IniGroup> = BTreeMap::new();
     let mut ungrouped = BTreeSet::new();
@@ -106,7 +122,6 @@ pub fn parse_ini_inventory(path: &str) -> Result<BTreeMap<String, BTreeSet<Strin
         }
     }
 
-    // Effektive hosts je by group, including subgroups
     let mut resolved: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for group_name in raw_groups.keys() {
         let mut hosts = BTreeSet::new();
@@ -122,12 +137,12 @@ pub fn parse_ini_inventory(path: &str) -> Result<BTreeMap<String, BTreeSet<Strin
                 stack.extend(grp.children.iter().cloned());
             }
         }
-        resolved.insert(group_name.clone(), hosts);
+        let group_name_with_prefix = format!("{prefix}_{group_name}");
+        resolved.insert(group_name_with_prefix, hosts);
     }
 
     if !ungrouped.is_empty() {
-        resolved.insert("ungrouped".to_string(), ungrouped);
+        resolved.insert(format!("{prefix}_ungrouped").to_string(), ungrouped);
     }
-
     Ok(resolved)
 }

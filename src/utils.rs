@@ -47,6 +47,7 @@ pub fn dump_recipe_dir(recipe_dir: String) {
     let mut header = false;
     let path = Path::new(recipe_dir.as_str());
 
+    println!("Recipe Directory: {}", path.to_str().unwrap());
     if !path.is_dir() {
         return;
     }
@@ -54,7 +55,6 @@ pub fn dump_recipe_dir(recipe_dir: String) {
 
     for entry_result in fs::read_dir(recipe_dir.clone()).expect("Can't read recipe dir") {
         if !header {
-            println!("Directory: {}", recipe_dir);
             println!();
             header = true;
         }
@@ -78,14 +78,14 @@ pub fn dump_recipe_dir(recipe_dir: String) {
 }
 
 pub fn dump_recipes() {
-    output("\nAvailable recipes:\n".to_string(), OutputType::Info);
-
     let recipe_dirs = [
         format!("{}/.hostctl/recipe/", env!("HOME")),
         format!("{}/recipe/", env!("PWD")),
     ];
+    println!("\n");
     for recipe_dir in &recipe_dirs {
         dump_recipe_dir(recipe_dir.to_string());
+        println!();
     }
 }
 

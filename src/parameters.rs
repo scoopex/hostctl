@@ -1,10 +1,13 @@
+use crate::groups_config::complete_items;
 use clap::{CommandFactory, Parser};
-use std::{env, io};
-use clap_complete::{generate, Shell};
-use std::process::exit;
+use clap_complete::ArgValueCompleter;
+use std::ffi::{OsStr, OsString};
+use std::path::Path;
 
 #[derive(Parser, Debug)]
-#[command(author, version,
+#[command(
+    author,
+    version,
     about = "convenient management and execution of command on groups of hosts",
     after_help = r###"
     EXAMPLES
@@ -53,11 +56,13 @@ use std::process::exit;
             private-all: %private-test, %private
 
 
-        HOSTCTL_ANSIBLE_INVENTORIERS
+        HOSTCTL_ANSIBLE_INVENTORIES
             Use ore or more ansible host inventory files as a source for groups and their hosts.
             Multiple files can be used separated by colons in the format "<filename>:<group_prefix>".
+            For `group_prefixes` alphanumeric characters, dashes and underscores are allowed.
 
-            Example: foo1.hosts:foo1-datacenter,foo2.hosts:another-datacenter
+            The content of the variable looks like this:
+            export HOSTCTL_ANSIBLE_INVENTORIES=foo1.hosts:foo1-datacenter,foo2.hosts:another-datacenter"
 
     "###
 )]
@@ -81,7 +86,7 @@ pub struct CommandLineArgs {
     pub(crate) recipe: String,
 
     /// Specify hosts instead of groups.
-    #[arg(short, long, )]
+    #[arg(short, long)]
     pub(crate) nodes: bool,
 
     /// show group(s)
@@ -147,7 +152,6 @@ pub struct CommandLineArgs {
     #[arg(long, default_value = "3")]
     pub(crate) timeoutssh: u8,
 
-
     /// ask after every execution, if hostctl should continue, retry, execute a shell or quit
     #[arg(short, long)]
     pub(crate) prompt: bool,
@@ -166,24 +170,37 @@ pub struct CommandLineArgs {
     pub(crate) log_level: String,
 
     /// Groups or nodes for the iteration
-    #[arg(value_name = "ITEM")]
+    #[arg(value_name = "ITEM", add = ArgValueCompleter::new(complete_items))]
     pub(crate) items: Vec<String>,
 }
 
-pub fn shell_completions(){
-    if let Some(shell) = env::args().nth(1) {
-        if shell == "generate-completions" {
-            if let Some(shell_name) = env::args().nth(2) {
-                let shell_enum = shell_name.parse::<Shell>();
-                if let Ok(shell_enum) = shell_enum {
-                    let mut cmd = CommandLineArgs::command();
-                    let bin_name = env!("CARGO_PKG_NAME");
-                    generate(shell_enum, &mut cmd, bin_name, &mut io::stdout());
-                    exit(0);
-                }
-            }
-            eprintln!("Usage: {} generate-completions <shell>", env!("CARGO_PKG_NAME"));
-            exit(1);
-        }
+pub fn has_nodes_flag() -> bool {
+    has_nodes_flag_from(
+        std::env::args_os(),
+        std::env::var_os("_CLAP_COMPLETE_INDEX").is_some(),
+    )
+}
+
+pub(crate) fn has_nodes_flag_from<I, T>(args: I, is_completion: bool) -> bool
+where
+    I: IntoIterator<Item = T>,
+    T: Into<std::ffi::OsString> + Clone,
+{
+    let command = CommandLineArgs::command();
+    let mut args: Vec<OsString> = args.into_iter().map(Into::into).collect();
+
+    if is_completion
+        && args.get(1).is_some_and(|arg| arg == "--")
+        && args
+            .get(2)
+            .and_then(|arg| Path::new(arg).file_name())
+            .is_some_and(|name| name == OsStr::new(command.get_name()))
+    {
+        args.drain(0..2);
     }
+
+    command
+        .ignore_errors(true)
+        .try_get_matches_from(args)
+        .is_ok_and(|matches| matches.get_flag("nodes"))
 }
