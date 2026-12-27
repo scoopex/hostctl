@@ -4,6 +4,8 @@ mod utils;
 mod execute;
 mod ansible_config;
 mod hostctl_config;
+#[cfg(test)]
+mod main_tests;
 
 use std::process::exit;
 use env_logger::Env;

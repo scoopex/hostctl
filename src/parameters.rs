@@ -1,9 +1,13 @@
-use clap::{Parser};
-use clap_complete::ArgValueCompleter;
 use crate::groups_config::complete_items;
+use clap::{CommandFactory, Parser};
+use clap_complete::ArgValueCompleter;
+use std::ffi::{OsStr, OsString};
+use std::path::Path;
 
 #[derive(Parser, Debug)]
-#[command(author, version,
+#[command(
+    author,
+    version,
     about = "convenient management and execution of command on groups of hosts",
     after_help = r###"
     EXAMPLES
@@ -81,7 +85,7 @@ pub struct CommandLineArgs {
     pub(crate) recipe: String,
 
     /// Specify hosts instead of groups.
-    #[arg(short, long, )]
+    #[arg(short, long)]
     pub(crate) nodes: bool,
 
     /// show group(s)
@@ -147,7 +151,6 @@ pub struct CommandLineArgs {
     #[arg(long, default_value = "3")]
     pub(crate) timeoutssh: u8,
 
-
     /// ask after every execution, if hostctl should continue, retry, execute a shell or quit
     #[arg(short, long)]
     pub(crate) prompt: bool,
@@ -170,8 +173,33 @@ pub struct CommandLineArgs {
     pub(crate) items: Vec<String>,
 }
 
-// That's a bit dirty to do a lookup to the argument list, but there not seems to be
-// an alternative yet
 pub fn has_nodes_flag() -> bool {
-    std::env::args_os().any(|arg| arg == "-n" || arg == "--nodes")
+    has_nodes_flag_from(
+        std::env::args_os(),
+        std::env::var_os("_CLAP_COMPLETE_INDEX").is_some(),
+    )
+}
+
+pub(crate) fn has_nodes_flag_from<I, T>(args: I, is_completion: bool) -> bool
+where
+    I: IntoIterator<Item = T>,
+    T: Into<std::ffi::OsString> + Clone,
+{
+    let command = CommandLineArgs::command();
+    let mut args: Vec<OsString> = args.into_iter().map(Into::into).collect();
+
+    if is_completion
+        && args.get(1).is_some_and(|arg| arg == "--")
+        && args
+            .get(2)
+            .and_then(|arg| Path::new(arg).file_name())
+            .is_some_and(|name| name == OsStr::new(command.get_name()))
+    {
+        args.drain(0..2);
+    }
+
+    command
+        .ignore_errors(true)
+        .try_get_matches_from(args)
+        .is_ok_and(|matches| matches.get_flag("nodes"))
 }
