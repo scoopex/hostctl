@@ -170,4 +170,8 @@ pub struct CommandLineArgs {
     pub(crate) items: Vec<String>,
 }
 
-
+// That's a bit dirty to do a lookup to the argument list, but there not seems to be
+// an alternative yet
+pub fn has_nodes_flag() -> bool {
+    std::env::args_os().any(|arg| arg == "-n" || arg == "--nodes")
+}

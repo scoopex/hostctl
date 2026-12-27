@@ -4,6 +4,7 @@ use crate::ansible_config::parse_ini_inventories;
 use crate::hostctl_config::parse_hostctl_config;
 use std::ffi::OsStr;
 use clap_complete::engine::CompletionCandidate;
+use crate::parameters::has_nodes_flag;
 
 pub fn dump_batch_list(items: Vec<String>) {
     let sorted_vec = unified_node_list(items);
@@ -67,13 +68,23 @@ pub fn complete_items(current: &OsStr) -> Vec<CompletionCandidate> {
     };
 
     let groups_map = get_groups_and_nodes(Vec::new());
-    let mut candidates: Vec<&String> = groups_map.keys().collect();
-    candidates.sort();
-
-    candidates
-        .into_iter()
-        .filter(|name| name.starts_with(prefix))
-        .map(CompletionCandidate::new)
-        .collect()
+    if has_nodes_flag() {
+        let set: HashSet<String> = groups_map
+            .values()
+            .flat_map(|items| items.iter().cloned())
+            .collect();
+        set.into_iter()
+            .filter(|name| name.starts_with(prefix))
+            .map(CompletionCandidate::new)
+            .collect()
+    } else {
+        let mut candidates: Vec<&String> = groups_map.keys().collect();
+        candidates.sort();
+        candidates
+            .into_iter()
+            .filter(|name| name.starts_with(prefix))
+            .map(CompletionCandidate::new)
+            .collect()
+        }
 }
 
