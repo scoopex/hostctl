@@ -27,7 +27,7 @@ pub fn unified_node_list(items: Vec<String>) -> Vec<String> {
 
 pub fn get_groups_and_nodes(items: Vec<String>) -> HashMap<String, Vec<String>> {
     let mut select_all = false;
-    if items.contains(&"all".to_string()) || items.len() == 0 {
+    if items.contains(&"all".to_string()) {
         select_all = true;
     }
     let mut groups: HashMap<String,Vec<String>> = std::collections::HashMap::new();
@@ -67,7 +67,7 @@ pub fn complete_items(current: &OsStr) -> Vec<CompletionCandidate> {
         return Vec::new();
     };
 
-    let groups_map = get_groups_and_nodes(Vec::new());
+    let groups_map = get_groups_and_nodes(vec!["all".to_string()]);
     if has_nodes_flag() {
         let set: HashSet<String> = groups_map
             .values()
