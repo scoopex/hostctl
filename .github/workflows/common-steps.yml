@@ -22,12 +22,11 @@ jobs:
       run: cargo build --release
     - name: Package tarball
       run: |
+        set -e
+        set -x
         mkdir -p release/hostctl release/hostctl/misc
         cp target/release/hostctl release/hostctl/
         cp -av recipe release/hostctl/recipe/
-        target/release/hostctl generate-completions bash > release/hostctl/misc/hostctl_bash_completion.sh
-        target/release/hostctl generate-completions zsh > release/hostctl/misc/hostctl_zsh_completion.sh
-        target/release/hostctl generate-completions fish > release/hostctl/misc/hostctl_fish_completion.sh
         cd release
         tar zcvf ../hostctl-${{ github.ref_name }}.tar.gz hostctl
     # https://github.com/marketplace/actions/create-release
